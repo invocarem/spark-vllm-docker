@@ -1,2 +1,5 @@
 .env
 build-metadata.yaml
+
+*.swp
+*.log

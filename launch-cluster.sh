@@ -780,9 +780,29 @@ make_node_script() {
     echo "$tmp"
 }
 
+# Ensure /workspace exists inside a container. Local images built from this
+# repo already have it; external images (e.g. scitrera/*) may not.
+ensure_container_workspace() {
+    local container="$1"; local label="${2:-container}"
+    docker exec "$container" mkdir -p /workspace || {
+        echo "Error: failed to create /workspace in $label"
+        exit 1
+    }
+}
+
+ensure_worker_container_workspace() {
+    local worker_ip="$1"; local container="$2"
+    ssh -o BatchMode=yes -o StrictHostKeyChecking=no "$worker_ip" \
+        "docker exec $container mkdir -p /workspace" || {
+        echo "Error: failed to create /workspace on worker $worker_ip"
+        exit 1
+    }
+}
+
 # Copy a script file into a local container as /workspace/exec-script.sh
 copy_script_to_container() {
     local container="$1"; local script_path="$2"; local label="${3:-node}"
+    ensure_container_workspace "$container" "$label"
     echo "Copying launch script to $label..."
     docker cp "$script_path" "$container:/workspace/exec-script.sh" || { echo "Error: docker cp to $label failed"; exit 1; }
     docker exec "$container" chmod +x /workspace/exec-script.sh
@@ -791,6 +811,7 @@ copy_script_to_container() {
 # Copy a script file to a remote container via scp + docker cp
 copy_script_to_worker() {
     local worker_ip="$1"; local container="$2"; local script_path="$3"
+    ensure_worker_container_workspace "$worker_ip" "$container"
     echo "Copying launch script to worker $worker_ip..."
     local remote_tmp="/tmp/vllm_script_$(date +%s)_$RANDOM.sh"
     scp -o BatchMode=yes -o StrictHostKeyChecking=no "$script_path" "$worker_ip:$remote_tmp" || { echo "Error: scp to $worker_ip failed"; exit 1; }
