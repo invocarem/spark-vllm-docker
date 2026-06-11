@@ -3,3 +3,8 @@ build-metadata.yaml
 
 *.swp
 *.log
+
+*.local.sh
+.reasonix/
+reasonix.toml
+.nimis/
